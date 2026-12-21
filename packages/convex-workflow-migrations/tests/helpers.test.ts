@@ -1,7 +1,7 @@
 // The /replay helpers replay histories without Convex: they take the workflow
 // mutation `define` returned, and no convex-test instance.
 import { anyApi, componentsGeneric } from 'convex/server';
-import { convexToJson, v, type Value } from 'convex/values';
+import { ConvexError, convexToJson, v, type Value } from 'convex/values';
 import { expect, test } from 'vite-plus/test';
 
 import { expectReplays, history, migrate, type RecordedHistory } from '../src/helpers.ts';
@@ -273,6 +273,28 @@ test("an exported history's values are decoded from convex run's JSON: the handl
   seen.length = 0;
   await expectReplays(counts, [{ ...live, overlay: [...overlay] }]);
   expect(seen).toEqual([5n, 7n, 9n]);
+});
+
+test('a failed step replays as a ConvexError with its data, hand-built or exported, and as a plain Error when recorded without data', async () => {
+  const caught: unknown[] = [];
+  const catches = manager.define({
+    args: {},
+    handler: async (step: WorkflowCtx) => {
+      await step.runMutation(flows.grab, {}).catch((error: unknown) => caught.push(error));
+      await step.awaitEvent({ name: 'downloadDone' });
+    },
+  });
+  const data = { code: 'NO_SPACE', needed: 5n };
+  const failedGrab = (error: string | ConvexError<Value>) =>
+    history([
+      { step: flows.grab, error },
+      { event: 'downloadDone', status: 'running' },
+    ]);
+  const handBuilt = failedGrab(new ConvexError(data));
+  const exported = { ...(convexToJson(handBuilt as unknown as Value) as unknown as RecordedHistory), encoding: 'json' as const };
+  await expectReplays(catches, [handBuilt, exported, failedGrab('no space left')]);
+  expect(caught).toEqual([new ConvexError(data), new ConvexError(data), new Error('no space left')]);
+  expect(caught.map((error) => error instanceof ConvexError && error.data)).toEqual([data, data, false]);
 });
 
 test('expectReplays throws for no histories: an empty export checks nothing', async () => {

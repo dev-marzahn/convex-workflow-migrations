@@ -49,6 +49,7 @@ function call<T>(app: string, backend: Backend, fn: string, args: Record<string,
 
 type Ids = { grabId: string; workflowId: string };
 type Grab = { log: string[]; status: string; error?: string };
+type PausedRunsPage = { page: { workflowId: string; reason: string; attempts: number }[]; isDone: boolean; continueCursor: string };
 type Pauses = { paused: { reason: string; attempts: number } | null; alerts: string[] };
 
 async function until<T>(read: () => T, done: (value: T) => boolean, what: string, timeoutMs = 60_000): Promise<T> {
@@ -61,8 +62,22 @@ async function until<T>(read: () => T, done: (value: T) => boolean, what: string
   }
 }
 const grab = (app: string, backend: Backend, { grabId }: Ids) => call<Grab>(app, backend, 'pipeline:status', { grabId });
-/** Whether the run is paused, and the reasons `onPause` recorded for it. */
-const pauses = (app: string, backend: Backend, { workflowId }: Ids) => call<Pauses>(app, backend, 'pipeline:pauses', { workflowId });
+
+function findPause(app: string, backend: Backend, { workflowId }: Ids): Pauses['paused'] {
+  let cursor: string | null = null;
+  for (;;) {
+    const { page, isDone, continueCursor }: PausedRunsPage = call(app, backend, 'pipeline:pausedRuns', { paginationOpts: { numItems: 1, cursor } });
+    const run = page.find((paused) => paused.workflowId === workflowId);
+    if (run) return { reason: run.reason, attempts: run.attempts };
+    if (isDone) return null;
+    cursor = continueCursor;
+  }
+}
+
+const pauses = (app: string, backend: Backend, ids: Ids): Pauses => ({
+  paused: findPause(app, backend, ids),
+  alerts: call<string[]>(app, backend, 'pipeline:alerts', { workflowId: ids.workflowId }),
+});
 /** Waits for the run to pause, or to finish, and returns its pause and its grab. */
 const pausedRun = (app: string, backend: Backend, ids: Ids) =>
   until(
@@ -133,6 +148,23 @@ async function startWaitingRun(app: string, backend: Backend, steps: number): Pr
     `the run started on ${app} to wait`,
   );
   return ids;
+}
+
+const runningSteps = (app: string, backend: Backend, { workflowId }: Ids) =>
+  call<{ journalEntries: { step: { name: string; inProgress: boolean } }[] }>(app, backend, 'journal:load', { workflowId }, 'workflow')
+    .journalEntries.filter(({ step }) => step.inProgress)
+    .map(({ step }) => step.name);
+
+async function expectRetryFinishes(backend: Backend, ids: Ids, reason: string): Promise<void> {
+  const afterDeploy = pauses(release3, backend, ids).paused;
+  if (afterDeploy && afterDeploy.attempts > 1) {
+    log('  the first retry came before the deploy: resuming');
+    expectEqual(call(release3, backend, 'pipeline:resume', { workflowId: ids.workflowId }), true, 'resume');
+  } else log('  waiting for the retry');
+  const done = await finished(release3, backend, ids, 'the retry to resume the run', 120_000);
+  expectEqual(done, { log: ['grab', 'import', 'transcode', 'publish'], status: 'completed' }, 'the resumed run');
+  expectEqual(pauses(release3, backend, ids), { paused: null, alerts: [reason] }, 'the pauses after the retry');
+  expectEqual(record(release3, backend, ids)?.applied, ALL, 'the resumed run’s applied migrations');
 }
 
 // ------------------------------------------------------------- scenarios ---
@@ -213,15 +245,44 @@ const scenarios: Record<string, (backend: Backend) => Promise<void>> = {
     expectEqual(record('v2-unguarded', backend, old), null, 'the paused run’s record: nothing of the handler run was saved');
 
     deploy(release3, backend);
-    const afterDeploy = pauses(release3, backend, old).paused;
-    if (afterDeploy && afterDeploy.attempts > 1) {
-      log('  the first retry came before the deploy: resuming');
-      expectEqual(call(release3, backend, 'pipeline:resume', { workflowId: old.workflowId }), true, 'resume');
-    } else log('  waiting for the retry');
-    const done = await finished(release3, backend, old, 'the retry to resume the run', 120_000);
-    expectEqual(done, { log: ['grab', 'import', 'transcode', 'publish'], status: 'completed' }, 'the resumed run');
-    expectEqual(pauses(release3, backend, old), { paused: null, alerts: ['mismatch'] }, 'the pauses after the retry');
-    expectEqual(record(release3, backend, old)?.applied, ALL, 'the resumed run’s applied migrations');
+    await expectRetryFinishes(backend, old, 'mismatch');
+  },
+
+  async published(backend) {
+    deploy('v1', backend);
+    const paused = await startWaitingRun('v1', backend, 1);
+    deploy('published', backend);
+    call('published', backend, 'pipeline:downloadDone', { workflowId: paused.workflowId });
+    expectEqual(
+      await pausedRun('published', backend, paused),
+      { paused: { reason: 'migration', attempts: 1 }, alerts: ['migration'], run: { log: ['grab'], status: 'inProgress' } },
+      'the run paused on 100.0.0',
+    );
+    const waiting = await startWaitingRun('published', backend, 2);
+    const scheduled = await startWaitingRun('published', backend, 2);
+    call('published', backend, 'pipeline:downloadDone', { workflowId: scheduled.workflowId });
+    await until(
+      () => runningSteps('published', backend, scheduled),
+      (names) => names.includes('pipeline:importFiles'),
+      'the import to be scheduled on 100.0.0',
+    );
+
+    deploy(release3, backend);
+    expectEqual(runningSteps(release3, backend, scheduled), ['pipeline:importFiles'], 'the import still scheduled after the deploy');
+    expectEqual(runningSteps(release3, backend, waiting), ['downloadDone'], 'the event still awaited after the deploy');
+    call(release3, backend, 'pipeline:downloadDone', { workflowId: waiting.workflowId });
+    for (const [ids, what] of [
+      [waiting, 'the run waiting on 100.0.0'],
+      [scheduled, 'the run with a step scheduled on 100.0.0'],
+    ] as const) {
+      expectEqual(
+        await finished(release3, backend, ids, `${what} to finish`, 120_000),
+        { log: ['grab', 'notify', 'import', 'transcode', 'publish'], status: 'completed' },
+        what,
+      );
+      expectEqual(record(release3, backend, ids)?.applied, ALL, `the applied migrations of ${what}`);
+    }
+    await expectRetryFinishes(backend, paused, 'migration');
   },
 
   /**

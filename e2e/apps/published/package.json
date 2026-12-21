@@ -1,0 +1,12 @@
+{
+  "name": "e2e-app-published",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@convex-dev/workflow": "0.4.10",
+    "@convex-dev/workpool": "0.4.16",
+    "@dev-marzahn/convex-workflow-migrations": "npm:@dev-marzahn/convex-workflow-migrations@100.0.0",
+    "convex": "catalog:",
+    "convex-helpers": "catalog:"
+  }
+}

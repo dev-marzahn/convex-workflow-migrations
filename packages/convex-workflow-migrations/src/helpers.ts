@@ -4,7 +4,7 @@
 // tests that use only these need no Vitest setup.
 import { BaseChannel } from 'async-channel';
 import type { FunctionReference, GenericDataModel, GenericMutationCtx, RegisteredMutation } from 'convex/server';
-import { type JSONValue, jsonToConvex } from 'convex/values';
+import { type ConvexError, type JSONValue, jsonToConvex, type Value } from 'convex/values';
 
 import type { History, HistoryStep, RecordedHistory, RecordedStep, StepKind } from './history.ts';
 import { type Prepared, prepareRun } from './migrations.ts';
@@ -12,11 +12,12 @@ import { argsValid, REPLAY, ReplayError, replayHandler, type ReplayTarget, RULE 
 import { setupEnvironment } from './vendor/workflow/environment.ts';
 import type { WorkflowId } from './vendor/workflow/publicTypes.ts';
 import { safeFunctionName } from './vendor/workflow/safeFunctionName.ts';
+import { failedResult } from './vendor/workflow/shared.ts';
 import { StepExecutor, type StepRequest } from './vendor/workflow/step.ts';
 import type { RunResult, WorkflowComponent } from './vendor/workflow/types.ts';
 import { createWorkflowCtx } from './vendor/workflow/workflowContext.ts';
 
-type Outcome = { result?: unknown; error?: string; canceled?: true; status?: 'done' | 'running'; startedAt?: number };
+type Outcome = { result?: unknown; error?: string | ConvexError<Value>; canceled?: true; status?: 'done' | 'running'; startedAt?: number };
 
 /**
  * One step of a hand-built history. Without `result`, `error`, `canceled` or
@@ -57,7 +58,7 @@ function specToStep(spec: StepSpec, i: number): RecordedStep {
   const outcome = spec as Outcome;
   let runResult: RunResult | undefined;
   if (outcome.canceled) runResult = { kind: 'canceled' };
-  else if (outcome.error !== undefined) runResult = { kind: 'failed', error: outcome.error };
+  else if (outcome.error !== undefined) runResult = typeof outcome.error === 'string' ? { kind: 'failed', error: outcome.error } : failedResult(outcome.error);
   else if (outcome.status !== 'running') runResult = { kind: 'success', returnValue: outcome.result ?? null };
   return { id: `h${i}`, name, kind, args, ...(runResult ? { runResult } : {}), startedAt: outcome.startedAt ?? i };
 }
@@ -87,7 +88,7 @@ function decoded(recorded: RecordedHistory): RecordedHistory {
     steps: recorded.steps.map((step) => ({
       ...step,
       args: value(step.args),
-      ...(step.runResult ? { runResult: values(step.runResult, ['returnValue']) } : {}),
+      ...(step.runResult ? { runResult: values(step.runResult, ['returnValue', 'errorData']) } : {}),
     })),
     ...(recorded.overlay ? { overlay: recorded.overlay.map((op) => values(op, ['args', 'result'])) } : {}),
   };

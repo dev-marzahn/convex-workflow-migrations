@@ -1,5 +1,5 @@
-import { migration, type PausedRun, vWorkflowId, type WorkflowId } from '@dev-marzahn/convex-workflow-migrations';
-import { makeFunctionReference } from 'convex/server';
+import { migration, vWorkflowId, type WorkflowId } from '@dev-marzahn/convex-workflow-migrations';
+import { makeFunctionReference, paginationOptsValidator } from 'convex/server';
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
@@ -100,24 +100,28 @@ export const resume = internalMutation({
   handler: (ctx, { workflowId }) => workflow.resume(ctx, workflowId),
 });
 
-// For the UI: whether a run is paused, and the alerts onPause recorded for it.
-export const pauses = query({
+export const pausedRuns = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: v.object({
+    page: v.array(v.object({ workflowId: vWorkflowId, reason: v.string(), attempts: v.number() })),
+    isDone: v.boolean(),
+    continueCursor: v.string(),
+  }),
+  handler: async (ctx, { paginationOpts: { cursor, numItems } }) => {
+    const { page, isDone, continueCursor } = await workflow.paused(ctx, { workflow: 'pipeline:run', cursor, numItems });
+    return { page: page.map(({ workflowId, reason, attempts }) => ({ workflowId, reason, attempts })), isDone, continueCursor };
+  },
+});
+
+export const alerts = query({
   args: { workflowId: vWorkflowId },
-  returns: v.object({ paused: v.union(v.object({ reason: v.string(), attempts: v.number() }), v.null()), alerts: v.array(v.string()) }),
+  returns: v.array(v.string()),
   handler: async (ctx, { workflowId }) => {
-    // paused returns a page of runs: look through this workflow's pages for this run.
-    let run: PausedRun | undefined;
-    let cursor: string | null = null;
-    do {
-      const { page, isDone, continueCursor } = await workflow.paused(ctx, { workflow: 'pipeline:run', cursor });
-      run = page.find((paused) => paused.workflowId === workflowId);
-      cursor = isDone ? null : continueCursor;
-    } while (!run && cursor !== null);
-    const alerts = await ctx.db
+    const recorded = await ctx.db
       .query('alerts')
       .withIndex('workflowId', (q) => q.eq('workflowId', workflowId))
       .collect();
-    return { paused: run ? { reason: run.reason, attempts: run.attempts } : null, alerts: alerts.map((alert) => alert.reason) };
+    return recorded.map((alert) => alert.reason);
   },
 });
 
