@@ -1,3 +1,16 @@
+--- upstream/shared.ts
++++ vendor/shared.ts
+@@ -1,6 +1,8 @@
++// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/shared.ts.
++// Changes are marked "PATCHES:". See VENDORED.md.
+ import { ConvexError } from "convex/values";
+-import type { RunResult } from "./client/types.js";
+-import { checkForOversizedResult } from "./component/oversizedValues.js";
++import type { RunResult } from "./types.js";
++import { checkForOversizedResult } from "./oversizedValues.js";
+ 
+ export const MAX_JOURNAL_SIZE = 8 << 20;
+ 
 --- upstream/step.ts
 +++ vendor/step.ts
 @@ -10,16 +10,25 @@
@@ -5,7 +18,7 @@
  } from "convex/server";
  import { convexToJson, getConvexSize, type Value } from "convex/values";
 -import { type JournalEntry, type Step } from "../component/schema.js";
-+// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/step.ts.
++// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/step.ts.
 +// Changes are marked "PATCHES:". See VENDORED.md.
  import type {
    IdsToStrings,
@@ -15,9 +28,9 @@
    TransactionLimits,
    WorkflowComponent,
  } from "./types.js";
--import { MAX_JOURNAL_SIZE, formatErrorWithStack } from "../shared.js";
+-import { MAX_JOURNAL_SIZE, failedResult } from "../shared.js";
 -import type { EventId, SchedulerOptions } from "../types.js";
-+import { MAX_JOURNAL_SIZE, formatErrorWithStack } from "./shared.js";
++import { MAX_JOURNAL_SIZE, failedResult } from "./shared.js";
 +import type { EventId, SchedulerOptions } from "./publicTypes.js";
  import { pick } from "convex-helpers";
 +import type { HistoryView } from "../../history.js";
@@ -28,8 +41,8 @@
 +} from "../../replay.js";
  
  export type WorkerResult =
-   | { type: "handlerDone"; runResult: RunResult }
-@@ -60,16 +69,26 @@
+   { type: "handlerDone"; runResult: RunResult } | { type: "executorBlocked" };
+@@ -59,16 +68,26 @@
  
  export class StepExecutor {
    private journalEntrySize: number;
@@ -57,7 +70,7 @@
    ) {
      this.journalEntrySize = journalEntries.reduce(
        (size, entry) => size + getConvexSize(entry),
-@@ -80,6 +99,8 @@
+@@ -79,6 +98,8 @@
        // This should never happen, but we'll throw an error just in case.
        throw new Error(journalSizeError(this.journalEntrySize, this.workflowId));
      }
@@ -66,7 +79,7 @@
    }
    async run(): Promise<WorkerResult> {
      while (true) {
-@@ -87,6 +108,13 @@
+@@ -86,6 +107,13 @@
        // In the future we can correlate the calls to entries by handle, args,
        // etc. instead of just ordering. As is, the fn order can't change.
        const entry = this.journalEntries.shift();
@@ -80,7 +93,7 @@
        if (entry) {
          this.completeMessage(message, entry);
          continue;
-@@ -97,6 +125,12 @@
+@@ -96,6 +124,12 @@
          const message = await this.receiver.get();
          messages.push(message);
        }
@@ -93,7 +106,7 @@
        const entries = await this.startSteps(messages);
        if (entries.every((entry) => entry.step.runResult)) {
          for (let i = 0; i < entries.length; i++) {
-@@ -125,17 +159,33 @@
+@@ -124,17 +158,33 @@
      };
    }
  
@@ -131,7 +144,7 @@
        ? { name: message.name, kind: message.target.kind }
        : {
            name: message.name,
-@@ -145,10 +195,15 @@
+@@ -144,10 +194,15 @@
      const stepJson = JSON.stringify(convexToJson(stepFields));
      const messageJson = JSON.stringify(convexToJson(messageFields));
      if (stepJson !== messageJson) {
@@ -154,7 +167,7 @@
 -import type { GenericId, Infer, Validator, Value } from "convex/values";
 -import type { ComponentApi } from "../component/_generated/component.js";
 -import type { WorkflowId } from "../types.js";
-+// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/types.ts.
++// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/types.ts.
 +// Changes are marked "PATCHES:". See VENDORED.md.
 +import type {
 +  FunctionReference,
@@ -202,9 +215,9 @@
    FunctionType,
    FunctionVisibility,
  } from "convex/server";
-+// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/workflowContext.ts.
++// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/workflowContext.ts.
 +// Changes are marked "PATCHES:". See VENDORED.md.
- import type { Validator } from "convex/values";
+ import { ConvexError, type Validator } from "convex/values";
 -import type { EventId, SchedulerOptions, WorkflowId } from "../types.js";
 +import type { EventId, SchedulerOptions, WorkflowId } from "./publicTypes.js";
  import { safeFunctionName } from "./safeFunctionName.js";
@@ -218,12 +231,12 @@
  } from "convex/values";
 -import { createLogger } from "../component/logging.js";
 -import { type JournalEntry } from "../component/schema.js";
--import { formatErrorWithStack } from "../shared.js";
+-import { failedResult, formatErrorWithStack } from "../shared.js";
 -import { vWorkflowId, type OnCompleteArgs, type WorkflowId } from "../types.js";
-+// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/workflowMutation.ts.
++// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/workflowMutation.ts.
 +// Changes are marked "PATCHES:". See VENDORED.md.
 +import { createLogger } from "./logging.js";
-+import { formatErrorWithStack } from "./shared.js";
++import { failedResult, formatErrorWithStack } from "./shared.js";
 +import { vWorkflowId, type OnCompleteArgs, type WorkflowId } from "./publicTypes.js";
  import { setupEnvironment } from "./environment.js";
 -import type { WorkflowDefinition, WorkflowHandler } from "./index.js";
@@ -247,7 +260,7 @@
  
  export type WorkflowArgs<V extends PropertyValidators, Context = unknown> = {
    /**
-@@ -108,6 +117,8 @@
+@@ -109,6 +118,8 @@
    ReturnsValidator extends Validator<any, "required", any> | void,
  >(
    component: WorkflowComponent,
@@ -256,7 +269,7 @@
    registered: WorkflowDefinition<ArgsValidator, ReturnsValidator> & {
      handler: WorkflowHandler<ArgsValidator, ReturnsValidator>;
    },
-@@ -175,6 +186,8 @@
+@@ -176,6 +187,8 @@
            startAsync: args.startAsync ?? undefined,
            createOnly: !args.startAsync, // either start async or run inline here
          })) as WorkflowId;
@@ -265,18 +278,7 @@
          if (args.startAsync) {
            return workflowId;
          }
-@@ -205,7 +218,9 @@
-         );
-         return workflowId;
-       }
--      if (workflow.runResult?.kind === "success") {
-+      // PATCHES: any result, not only success, so a retry left over from a
-+      // paused run that finished returns, and the pause ends.
-+      if (workflow.runResult) {
-         console.log(`Workflow ${workflowId} completed, returning.`);
-         return workflowId;
-       }
-@@ -224,6 +239,13 @@
+@@ -229,6 +242,13 @@
            `Assertion failed: not blocked but have in-progress journal entry`,
          );
        }
@@ -290,7 +292,7 @@
        const channel = new BaseChannel<StepRequest>(
          workpoolOptions.maxParallelism ?? 10,
        );
-@@ -237,55 +259,28 @@
+@@ -242,54 +262,28 @@
          channel,
          Date.now(),
          workpoolOptions,
@@ -337,9 +339,8 @@
 -              }
 -            }
 -          } catch (error) {
--            const message = formatErrorWithStack(error);
--            console.error(message);
--            runResult = { kind: "failed", error: message };
+-            runResult = failedResult(error);
+-            console.error(runResult.error);
 -          }
 -          return { type: "handlerDone", runResult };
 -        };
@@ -362,7 +363,7 @@
          switch (result.type) {
            case "handlerDone": {
              await ctx.runMutation(component.workflow.complete, {
-@@ -305,6 +300,10 @@
+@@ -309,6 +303,10 @@
          }
        } finally {
          restoreEnvironment();

@@ -29,6 +29,7 @@ const DIFF = join(VENDOR, 'upstream.diff');
 export const FILES: Readonly<Record<string, string>> = {
   'environment.ts': 'src/client/environment.ts',
   'logging.ts': 'src/component/logging.ts',
+  'oversizedValues.ts': 'src/component/oversizedValues.ts',
   'publicTypes.ts': 'src/types.ts',
   'safeFunctionName.ts': 'src/client/safeFunctionName.ts',
   'shared.ts': 'src/shared.ts',

@@ -36,8 +36,8 @@
     "node": ">=22.18.0"
   },
   "catalog": {
-    "@convex-dev/workflow": "0.4.10",
-    "@convex-dev/workpool": "0.4.16",
+    "@convex-dev/workflow": "0.5.1",
+    "@convex-dev/workpool": "0.5.1",
     "@dev-marzahn/convex-release": "100.1.0",
     "@edge-runtime/vm": "5.0.0",
     "@types/node": "^26.6.6",

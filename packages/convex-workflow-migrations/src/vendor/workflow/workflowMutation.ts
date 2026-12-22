@@ -16,10 +16,10 @@ import {
   type PropertyValidators,
   type Validator,
 } from "convex/values";
-// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/workflowMutation.ts.
+// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/workflowMutation.ts.
 // Changes are marked "PATCHES:". See VENDORED.md.
 import { createLogger } from "./logging.js";
-import { formatErrorWithStack } from "./shared.js";
+import { failedResult, formatErrorWithStack } from "./shared.js";
 import { vWorkflowId, type OnCompleteArgs, type WorkflowId } from "./publicTypes.js";
 import { setupEnvironment } from "./environment.js";
 import type { WorkflowDefinition } from "@convex-dev/workflow";
@@ -93,6 +93,7 @@ const vRunResult = (
     v.object({
       kind: v.literal("failed"),
       error: v.string(),
+      errorData: v.optional(v.any()),
     }),
     v.object({ kind: v.literal("canceled") }),
   );
@@ -203,6 +204,20 @@ export function workflowMutation<
       );
       const inProgress = journalEntries.filter(({ step }) => step.inProgress);
       const console = createLogger(logLevel);
+      if (workflow.generationNumber !== generationNumber) {
+        console.error(
+          `Invalid generation number: ${generationNumber} running workflow ${workflow.name} (${workflowId})`,
+        );
+        return workflowId;
+      }
+      if (workflow.runResult !== undefined) {
+        // A duplicate run of a generation that already finished. Completing it
+        // again can never succeed, so don't replay the handler.
+        console.log(
+          `Workflow ${workflowId} already ${workflow.runResult.kind}, returning.`,
+        );
+        return workflowId;
+      }
       if (!ok) {
         console.error(`Failed to load journal for ${workflowId}`);
         await ctx.runMutation(component.workflow.complete, {
@@ -210,18 +225,6 @@ export function workflowMutation<
           generationNumber,
           runResult: { kind: "failed", error: "Failed to load journal" },
         });
-        return workflowId;
-      }
-      if (workflow.generationNumber !== generationNumber) {
-        console.error(
-          `Invalid generation number: ${generationNumber} running workflow ${workflow.name} (${workflowId})`,
-        );
-        return workflowId;
-      }
-      // PATCHES: any result, not only success, so a retry left over from a
-      // paused run that finished returns, and the pause ends.
-      if (workflow.runResult) {
-        console.log(`Workflow ${workflowId} completed, returning.`);
         return workflowId;
       }
       if (inProgress.length > 0) {

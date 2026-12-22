@@ -55,10 +55,10 @@ Say a run started on release 0 is waiting for its download when release 3 ships.
 
 ## Quick start
 
-Install the package with the exact `@convex-dev/workflow` version it was built from ([versions](#convex-devworkflow-versions)):
+Install the package with the exact `@convex-dev/workflow` version it was built from, and a `@convex-dev/workpool` version it supports ([versions](#convex-devworkflow-versions)). From a deployment on older versions, read [Upgrading to 101](#upgrading-to-101) first:
 
 ```sh
-npm install --save-exact @dev-marzahn/convex-workflow-migrations @convex-dev/workflow@0.4.10 @convex-dev/workpool convex-helpers
+npm install --save-exact @dev-marzahn/convex-workflow-migrations@101 @convex-dev/workflow@0.5.1 @convex-dev/workpool@0.5.1 convex-helpers
 ```
 
 Mount both components, and create the manager from this package instead of `@convex-dev/workflow`:
@@ -131,7 +131,7 @@ A run that can't replay on the current code pauses instead of failing, with the 
 - `migrations`: the ids applied to the run aren't the start of the code's list: a migration was removed, renamed or reordered, or the code was rolled back;
 - `record`: the run's record edits a journal entry that something outside the `WorkflowManager` deleted, such as upstream's standalone `restart({ from })`.
 
-The pause commits nothing of the handler run: no step starts, and the migrations it applied in memory are dropped, so the next attempt migrates again on whatever code is deployed then. `onComplete` doesn't run, and `workflow.status` shows the run as `inProgress`. To find one run's pause, page through `paused` with `workflow` set and look for its `workflowId`, as `examples/basic` does. What `onPause` records, like that example's `alerts` table, says that the run paused, not that it still is.
+The pause commits nothing of the handler run: no step starts, and the migrations it applied in memory are dropped, so the next attempt migrates again on whatever code is deployed then. `onComplete` doesn't run, and `workflow.status` shows the run as `inProgress`. To find one run's pause, page through `paused` with `workflow` set, one query call per page, and look for its `workflowId`; `pausedRuns` in `examples/basic` is such a query. What `onPause` records, like that example's `alerts` table, says that the run paused, not that it still is.
 
 **When a throw pauses.** A handler that throws is either reacting to the run, which fails it as upstream would, or tripping over a migration, which pauses it. These rules decide, in order:
 
@@ -154,7 +154,7 @@ A `threw` pause's detail names its rule. Rules 3 and 5 can't tell a deliberate t
 
 The manager's methods for paused runs:
 
-- **`paused(ctx, { workflow?, cursor?, numItems? })`**, from a query: a page of paused runs, `{ page, isDone, continueCursor }`, the one that paused first first. `workflow` is the workflow's function name as Convex names it, like `'pipeline:run'` for `export const run` in `convex/pipeline.ts`; a wrong name returns an empty page. `numItems` defaults to 100; pass `continueCursor` as `cursor` for the next page. Each run has `workflowId`, `workflow`, `reason`, `detail`, `step`, `at` (when it first paused, in ms), `attempts`, `nextAttemptAt` (in ms) and `lastError`.
+- **`paused(ctx, { workflow?, cursor?, numItems? })`**, from a query: a page of paused runs, `{ page, isDone, continueCursor }`, the one that paused first first. `workflow` is the workflow's function name as Convex names it, like `'pipeline:run'` for `export const run` in `convex/pipeline.ts`; a wrong name returns an empty page. `numItems` defaults to 100. For the next page, call your query again with `continueCursor` as `cursor`: a Convex query can paginate only once, so a loop over the pages inside one query throws on the second. Each run has `workflowId`, `workflow`, `reason`, `detail`, `step`, `at` (when it first paused, in ms), `attempts`, `nextAttemptAt` (in ms) and `lastError`.
 - **`resume(ctx, workflowId)`** retries the run now, in one transaction, without counting an attempt or moving the next retry. It returns `true` only when the run replayed past its pause, and `false` when it paused again, or when the pause ended without a replay: the run finished, was canceled bypassing the manager (upstream's standalone `cancel`, or a parent's cancel), is at another generation, or is gone. It throws if the run isn't paused, and passes on an error from the workflow mutation.
 - **`fail(ctx, workflowId, reason?)`**, from a mutation: completes the run as failed and ends the pause, in the caller's transaction, and `onComplete` runs with the failure. The error is `reason`, or else `Paused (<reason>): <detail>`. For a run upstream already finished, it only ends the pause. It throws if the run isn't paused.
 - **`cancel(ctx, workflowId)`**: upstream's cancel, which also ends the pause. `cleanup` deletes the pause with the record.
@@ -207,7 +207,7 @@ test('runs from every older release replay on the current code', async () => {
 });
 ```
 
-- **`history(steps, { args, applied, workflowId })`** builds a history: `{ step: ref, args, result }` (or `error`, or `canceled: true`), `{ workflow: ref, ... }`, `{ event: name, result }` and `{ sleep: name }`, each with `status: 'running'` if the run is waiting there ([what migrations do to it](#the-history-h)), `startedAt` for its start time (default: its position), and `name` for a custom name. An `awaitEvent({ id })` step records `{ eventId }` as its args, so give it `args: { eventId }`; without a `name`, it's named by its id. A step without an outcome succeeded with `null`.
+- **`history(steps, { args, applied, workflowId })`** builds a history: `{ step: ref, args, result }` (or `error`, a message or a `ConvexError`, whose data the handler gets back; or `canceled: true`), `{ workflow: ref, ... }`, `{ event: name, result }` and `{ sleep: name }`, each with `status: 'running'` if the run is waiting there ([what migrations do to it](#the-history-h)), `startedAt` for its start time (default: its position), and `name` for a custom name. An `awaitEvent({ id })` step records `{ eventId }` as its args, so give it `args: { eventId }`; without a `name`, it's named by its id. A step without an outcome succeeded with `null`.
 - **`applied`**: for a run started on a release that already used this package, pass the ids that release listed, whether or not the run has steps yet. Leave it out only for a run from before adoption and for a child workflow, which have no record: with steps, every migration applies; with none, the args decide: if they pass the current validator, no migration applies; otherwise all do.
 - **`await expectReplays(workflow, histories)`** replays each history, with the migrations, against the current handler, and throws for each one that doesn't replay, with the reason the run would pause, as at runtime, or `(fails)` for a handler that throws and would fail the run; for a throw, the report names the throw rule. A handler passing on a failure (rule 4) replays. A return value that fails the `returns` validator, which fails the run, is reported as `(returns)`, even after a failure. An `updateResult` or `updateWorkflowArgs` that changes its own output fails too. Replay stops where the history ends or at a running step, and checks ids only as strings.
 - **`migrate(workflow, history)`** returns the history `h` after the migrations, to check what they did. It throws if they can't be applied, or the history is `truncated` or `unstable` ([exported](#exporting-histories)).
@@ -253,7 +253,7 @@ test('exported runs replay on the current code', async () => {
 });
 ```
 
-**The export holds production data:** every run's args, every step's args, result and error, and the overlay's values. Check it before you commit it. Removing a whole history is safe. Editing a value changes what's replayed: a step's args must stay what the handler computes from the run's args and earlier results, and a result must stay a value the function could return. Or export from a staging deployment.
+**The export holds production data:** every run's args, every step's args, result and error, with a `ConvexError`'s data, and the overlay's values. Check it before you commit it. Removing a whole history is safe. Editing a value changes what's replayed: a step's args must stay what the handler computes from the run's args and earlier results, and a result must stay a value the function could return. Or export from a staging deployment.
 
 ## Limits
 
@@ -276,13 +276,45 @@ test('exported runs replay on the current code', async () => {
 
 ## @convex-dev/workflow versions
 
-Upstream's client replays the handler against the raw journal, and its package exports don't include the code that does. So this package ships a copy of that client code, with replay against the migrated history added; the `workflow` component isn't copied, and your data lives in upstream's tables. Each release of this package needs the exact `@convex-dev/workflow` version it copied:
+Upstream's client replays the handler against the raw journal, and its package exports don't include the code that does. So this package ships a copy of that client code, with replay against the migrated history added; the `workflow` component isn't copied, and your data lives in upstream's tables. Each release of this package needs the exact `@convex-dev/workflow` version it copied, and a `@convex-dev/workpool` and `convex` in these ranges:
 
-| convex-workflow-migrations | @convex-dev/workflow |
-| -------------------------- | -------------------- |
-| 100.x.x                    | 0.4.10               |
+| convex-workflow-migrations | @convex-dev/workflow | @convex-dev/workpool | convex  |
+| -------------------------- | -------------------- | -------------------- | ------- |
+| 101.x.x                    | 0.5.1                | ^0.5.1               | ^1.47.0 |
+| 100.x.x                    | 0.4.10               | ^0.4.4               | ^1.46.0 |
 
 [`VENDORED.md`](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/packages/convex-workflow-migrations/src/vendor/workflow/VENDORED.md) lists the changes to the copy, and a test fails if the copy isn't the installed release plus those changes.
+
+### Upgrading to 101
+
+This applies from 100.x.x, and from plain `@convex-dev/workflow` 0.4.10. Runs in flight carry on: there's nothing to drain. The end-to-end tests deploy 101 over 100.0.0 with `@convex-dev/workflow` 0.4.10 and `@convex-dev/workpool` 0.4.16, and runs that were waiting on an event, had a step scheduled in the workpool, or were paused all finish.
+
+1. **Check the workpool version you have deployed.** 0.4.15 is the oldest one that's safe to upgrade from. From an older one, first deploy `@convex-dev/workpool` 0.4.16 with the versions you have, then run upstream's migration, which records the queue entry of work that's already queued:
+
+   ```sh
+   npx convex run --prod --component workflow/workpool migrations:backfillPendingStartIds
+   ```
+
+   The command returns at once, and the migration goes on in scheduled batches. Wait until the deployment's logs (`npx convex logs --prod`) show `Done backfilling` before you deploy 101.
+
+2. **Look for handlers that catch a failed step** and check for a `ConvexError`. With workpool 0.4.16, a queued step that threw one was already recorded with its data, but 100.x.x and plain `@convex-dev/workflow` 0.4.10 gave the handler a plain `Error`; 101 gives it the `ConvexError`. If the handler then calls other steps than the run has recorded, that run pauses with `mismatch`. To find such runs before you deploy, [export](#exporting-histories) the running ones and check them with `expectReplays` from 101. Fix the handler so that it makes the same calls for both errors, or `fail` the run. Failures recorded without data still replay as a plain `Error`.
+3. **Check queries that list workflows or steps.** `workflow.list`, `listByName` and `listSteps` now use Convex's built-in pagination. Their cursors from before the upgrade aren't valid, so drop any you stored and start from the first page. A query can paginate only once, so one that calls two of them, loops over the pages of one, or calls one along with `workflow.paused` throws: give each page its own query call.
+4. **Install the versions together** with the command in [Quick start](#quick-start), and deploy. 101 needs `convex` 1.47.0 or later, where 100.x.x accepted 1.46: if yours is older, add `convex@^1.47.0` to the same command.
+5. **Don't roll back past the upgrade.** Upstream doesn't support going back from workpool 0.5 to 0.4, since the format of its queue changes. Fix forward instead.
+
+**Steps stuck before the upgrade.** If mutation steps were stuck as running in the workpool because their completion had failed, repair them after the upgrade with upstream's functions on `workflow/workpool`:
+
+1. Wait until at least 5 minutes after the upgrade is deployed, then run `recovery:recoverLegacyCompletions`. It runs each lost completion again. It leaves out jobs that started less than 5 minutes ago without listing them, so before then, all zeros and an empty `skipped` don't mean that nothing is stuck. After the wait, they mean that no lost completion is left to run again. If an entry in `skipped` has the `reason` `tooRecent`, run the command again a few minutes later.
+2. A few minutes later, run `deadLetter:list`. A job whose completion failed again, or is gone, waits there, and its workflow run stays stuck until you act on it. Each call lists up to 100 jobs: while `isDone` is `false`, run it again with `{"cursor": "..."}`, passing the `continueCursor` it returned.
+3. For each one, run `deadLetter:retry` with its `id`, which completes the step, so the run goes on. If `retry` throws because the result is no longer available, run `deadLetter:discard` with the `id`. That deletes the job without telling the workflow, so end the run with `workflow.cancel`.
+
+```sh
+npx convex run --prod --component workflow/workpool recovery:recoverLegacyCompletions
+npx convex run --prod --component workflow/workpool deadLetter:list
+npx convex run --prod --component workflow/workpool deadLetter:retry '{"id": "..."}'
+```
+
+The workpool is mounted under another path if you mounted `workflow` under another name.
 
 ## Versioning, contributing and license
 

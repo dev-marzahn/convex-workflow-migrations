@@ -12,7 +12,7 @@ import { asObjectValidator, convexToJson, type Infer, type PropertyValidators, t
 import { capDetail, type vPauseReason } from './component/schema.ts';
 import type { HistoryView, StepKind } from './history.ts';
 import type { Migration, Prepared } from './migrations.ts';
-import { formatErrorWithStack } from './vendor/workflow/shared.ts';
+import { failedResult, formatErrorWithStack } from './vendor/workflow/shared.ts';
 import type { StepExecutor, WorkerResult } from './vendor/workflow/step.ts';
 import type { RunResult } from './vendor/workflow/types.ts';
 import type { WorkflowCtx } from './vendor/workflow/workflowContext.ts';
@@ -167,9 +167,9 @@ export async function replayHandler(
         executor.halted = true;
         throw pause;
       }
-      const message = formatErrorWithStack(error);
-      console.error(message);
-      runResult = { kind: 'failed', error: message };
+      const failure = failedResult(error);
+      console.error(failure.error);
+      runResult = failure;
     }
     return { type: 'handlerDone', runResult };
   };

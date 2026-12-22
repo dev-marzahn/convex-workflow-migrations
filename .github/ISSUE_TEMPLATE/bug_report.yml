@@ -23,8 +23,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: convex-workflow-migrations and @convex-dev/workflow versions
-      placeholder: 100.0.0, 0.4.10
+      label: convex-workflow-migrations, @convex-dev/workflow and @convex-dev/workpool versions
+      placeholder: 101.0.0, 0.5.1, 0.5.1
     validations:
       required: true
   - type: dropdown

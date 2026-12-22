@@ -1,4 +1,4 @@
-// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/types.ts.
+// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/types.ts.
 // Changes are marked "PATCHES:". See VENDORED.md.
 import type {
   FunctionReference,
@@ -49,7 +49,7 @@ export type InferFromOptionalValidator<ReturnsValidator> = [
 
 export type RunResult<Returns = unknown> =
   | { kind: "success"; returnValue: Returns }
-  | { kind: "failed"; error: string }
+  | { kind: "failed"; error: string; errorData?: Value }
   | { kind: "canceled" };
 
 /**
@@ -59,8 +59,7 @@ export type RunResult<Returns = unknown> =
  * the handler finishes, carrying its validated result for the workflow driver.
  */
 export type WorkflowMutationResult<Returns = unknown> =
-  | WorkflowId
-  | { kind: "complete"; runResult: RunResult<Returns> };
+  WorkflowId | { kind: "complete"; runResult: RunResult<Returns> };
 
 type ReturnValueFromWorkflowMutation<Result> = Result extends {
   kind: "complete";

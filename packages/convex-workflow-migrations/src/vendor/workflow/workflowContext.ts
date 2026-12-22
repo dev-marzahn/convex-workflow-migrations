@@ -10,9 +10,9 @@ import type {
   FunctionType,
   FunctionVisibility,
 } from "convex/server";
-// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/workflowContext.ts.
+// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/workflowContext.ts.
 // Changes are marked "PATCHES:". See VENDORED.md.
-import type { Validator } from "convex/values";
+import { ConvexError, type Validator } from "convex/values";
 import type { EventId, SchedulerOptions, WorkflowId } from "./publicTypes.js";
 import { safeFunctionName } from "./safeFunctionName.js";
 import type { StepRequest } from "./step.js";
@@ -154,8 +154,7 @@ export type WorkflowCtx = {
    */
   awaitEvent<T = unknown, Name extends string = string>(
     event: (
-      | { name: Name; id?: EventId<Name> }
-      | { name?: Name; id: EventId<Name> }
+      { name: Name; id?: EventId<Name> } | { name?: Name; id: EventId<Name> }
     ) & {
       validator?: Validator<T, any, any>;
     },
@@ -333,6 +332,9 @@ async function run(
     case "success":
       return result.returnValue;
     case "failed":
+      if (result.errorData !== undefined) {
+        throw new ConvexError(result.errorData);
+      }
       throw new Error(result.error);
     case "canceled":
       throw new Error("Canceled");

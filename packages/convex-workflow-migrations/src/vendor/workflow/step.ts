@@ -10,7 +10,7 @@ import {
   type GenericMutationCtx,
 } from "convex/server";
 import { convexToJson, getConvexSize, type Value } from "convex/values";
-// PATCHES: vendored from @convex-dev/workflow 0.4.10 src/client/step.ts.
+// PATCHES: vendored from @convex-dev/workflow 0.5.1 src/client/step.ts.
 // Changes are marked "PATCHES:". See VENDORED.md.
 import type {
   IdsToStrings,
@@ -20,7 +20,7 @@ import type {
   TransactionLimits,
   WorkflowComponent,
 } from "./types.js";
-import { MAX_JOURNAL_SIZE, formatErrorWithStack } from "./shared.js";
+import { MAX_JOURNAL_SIZE, failedResult } from "./shared.js";
 import type { EventId, SchedulerOptions } from "./publicTypes.js";
 import { pick } from "convex-helpers";
 import type { HistoryView } from "../../history.js";
@@ -31,8 +31,7 @@ import {
 } from "../../replay.js";
 
 export type WorkerResult =
-  | { type: "handlerDone"; runResult: RunResult }
-  | { type: "executorBlocked" };
+  { type: "handlerDone"; runResult: RunResult } | { type: "executorBlocked" };
 
 export type StepRequest = {
   name: string;
@@ -246,7 +245,7 @@ export class StepExecutor {
                   );
             runResult = { kind: "success", returnValue: result ?? null };
           } catch (error: unknown) {
-            runResult = { kind: "failed", error: formatErrorWithStack(error) };
+            runResult = failedResult(error);
           }
         }
 

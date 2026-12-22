@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@convex-dev/workflow": "catalog:",
-    "@convex-dev/workpool": "catalog:",
+    "@convex-dev/workflow": "0.4.10",
+    "@convex-dev/workpool": "0.4.16",
     "convex": "catalog:",
     "convex-helpers": "catalog:"
   }

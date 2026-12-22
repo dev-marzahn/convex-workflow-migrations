@@ -2,7 +2,7 @@
 // swaps the function registered as flows:<name>, as a deploy would.
 import { convexTest } from 'convex-test';
 import { anyApi, componentsGeneric, defineSchema, type FunctionReference, internalMutationGeneric } from 'convex/server';
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 
 import { JITTER, UNFINISHED } from '../src/component/runs.ts';
@@ -436,6 +436,21 @@ test.each([
     expect((await record(t, id))?.applied).toEqual(ALL);
   },
 );
+
+test("a step's ConvexError keeps its data through the child workflow that throws it on and the parent that throws that on", async () => {
+  const t = setup();
+  const data = { code: 'NO_SPACE' };
+  duringStep = () => {
+    throw new ConvexError(data);
+  };
+  const parent = await t.run((ctx) => manager.start(ctx, flows.parent as Ref, {}));
+  await settle(t);
+  const child = (await t.run((ctx) => manager.listSteps(ctx, parent))).page.find((step) => step.kind === 'workflow')!.nestedWorkflowId!;
+  for (const workflowId of [child, parent]) {
+    const { workflow } = await t.run((ctx) => ctx.runQuery(components.workflow.workflow.getStatus, { workflowId }));
+    expect(workflow.runResult).toMatchObject({ kind: 'failed', errorData: data });
+  }
+});
 
 test("a pause's detail is cut, so a huge argument can't make the pause too big to store", async () => {
   const t = setup();
