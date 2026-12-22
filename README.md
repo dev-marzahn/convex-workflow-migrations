@@ -304,7 +304,7 @@ This applies from 100.x.x, and from plain `@convex-dev/workflow` 0.4.10. Runs in
 
 **Steps stuck before the upgrade.** If mutation steps were stuck as running in the workpool because their completion had failed, repair them after the upgrade with upstream's functions on `workflow/workpool`:
 
-1. Run `recovery:recoverLegacyCompletions`. It runs each lost completion again. If it reports jobs as `tooRecent`, run it again a few minutes later.
+1. Wait until at least 5 minutes after the upgrade is deployed, then run `recovery:recoverLegacyCompletions`. It runs each lost completion again. It leaves out jobs that started less than 5 minutes ago without listing them, so before then, all zeros and an empty `skipped` don't mean that nothing is stuck. After the wait, they mean that no lost completion is left to run again. If an entry in `skipped` has the `reason` `tooRecent`, run the command again a few minutes later.
 2. A few minutes later, run `deadLetter:list`. A job whose completion failed again, or is gone, waits there, and its workflow run stays stuck until you act on it. Each call lists up to 100 jobs: while `isDone` is `false`, run it again with `{"cursor": "..."}`, passing the `continueCursor` it returned.
 3. For each one, run `deadLetter:retry` with its `id`, which completes the step, so the run goes on. If `retry` throws because the result is no longer available, run `deadLetter:discard` with the `id`. That deletes the job without telling the workflow, so end the run with `workflow.cancel`.
 
