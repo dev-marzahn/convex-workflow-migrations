@@ -1,0 +1,10 @@
+name: Drift
+on:
+  schedule:
+    - cron: '45 2 * * *'
+  workflow_dispatch:
+jobs:
+  drift:
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/drift.yml@107.1.0
