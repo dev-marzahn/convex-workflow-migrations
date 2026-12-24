@@ -1,0 +1,26 @@
+name: Check
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    permissions:
+      contents: read
+      issues: write
+    uses: dev-marzahn/conventions/.github/workflows/command-check.yml@107.1.0
+    with:
+      bun-version: '1.4.4'
+      node-version: '24'
+      run: |
+        bun run build
+        bunx vp run @dev-marzahn/convex-workflow-migrations#test --reporter=default --reporter="$FLAKY_TESTS_REPORTER" --exclude tests/vendor.test.ts --exclude tests/exports.test.ts
+      packages: packages/convex-workflow-migrations
+      run-after: |
+        bunx vp run @dev-marzahn/convex-workflow-migrations#test tests/vendor.test.ts tests/exports.test.ts
+        bunx vp run example-basic#test
+        bunx vp check

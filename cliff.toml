@@ -1,0 +1,27 @@
+[changelog]
+header = ""
+body = """
+{% if version %}## {{ version }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}\n### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | upper_first }}\
+{% endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+protect_breaking_commits = true
+tag_pattern = '^v[0-9]+\.[0-9]+\.[0-9]+$'
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^(chore|ci|test|style|build|docs|refactor)", skip = true, group = "<!-- 3 -->Other" },
+  { message = "^feat", group = "<!-- 0 -->New" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = "^perf", group = "<!-- 2 -->Faster" },
+  { message = ".*", group = "<!-- 3 -->Other" },
+]
