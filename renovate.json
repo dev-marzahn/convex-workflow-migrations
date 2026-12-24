@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>dev-marzahn/conventions"],
+  "enabledManagers": ["github-actions", "bun"],
+  "ignorePaths": ["e2e/apps/**"],
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["!action", "!workflow"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["bun"],
+      "matchPackageNames": ["!@convex-dev/workflow"],
+      "enabled": false
+    }
+  ]
+}

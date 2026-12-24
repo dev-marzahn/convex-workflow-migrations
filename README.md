@@ -1,7 +1,7 @@
 # convex-workflow-migrations
 
 [![npm](https://img.shields.io/npm/v/@dev-marzahn/convex-workflow-migrations)](https://www.npmjs.com/package/@dev-marzahn/convex-workflow-migrations)
-[![CI](https://github.com/dev-marzahn/convex-workflow-migrations/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-marzahn/convex-workflow-migrations/actions/workflows/ci.yml)
+[![Check](https://github.com/dev-marzahn/convex-workflow-migrations/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/dev-marzahn/convex-workflow-migrations/actions/workflows/check.yml?query=branch%3Amain)
 [![License: MPL-2.0 AND Apache-2.0](https://img.shields.io/badge/license-MPL--2.0%20AND%20Apache--2.0-blue)](#license)
 
 Change a released [`@convex-dev/workflow`](https://www.convex.dev/components/workflow) workflow without failing the runs already in flight.
@@ -318,6 +318,6 @@ The workpool is mounted under another path if you mounted `workflow` under anoth
 
 ## Versioning, contributing and license
 
-Versions follow [Epoch SemVer](https://antfu.me/posts/epoch-semver), starting at `100.0.0`: a change to the first number can break your app. [CHANGELOG.md](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/CHANGELOG.md) lists the changes, and [CONTRIBUTING.md](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/CONTRIBUTING.md) describes how the package works inside. Report vulnerabilities as [SECURITY.md](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/SECURITY.md) describes.
+Versions follow [Epoch SemVer](https://antfu.me/posts/epoch-semver), starting at `100.0.0`: a change to the first number can break your app. Nightly builds of `main` are on npm under the tag `next`. [CHANGELOG.md](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/CHANGELOG.md) lists the changes, and [CONTRIBUTING.md](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/CONTRIBUTING.md) describes how the package works inside. Report vulnerabilities as [SECURITY.md](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/SECURITY.md) describes.
 
 [MPL-2.0](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/LICENSE). The copy of `@convex-dev/workflow`'s client code in `src/vendor/workflow/` is upstream's, under [Apache-2.0](https://github.com/dev-marzahn/convex-workflow-migrations/blob/main/packages/convex-workflow-migrations/src/vendor/workflow/LICENSE), and is marked as changed where it was changed.
