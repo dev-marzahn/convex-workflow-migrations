@@ -55,3 +55,4 @@ jobs:
     with:
       channel: nightly
       version: ${{ needs.package.outputs.version }}
+      environment: canary

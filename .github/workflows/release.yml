@@ -53,3 +53,4 @@ jobs:
       channel: release
       version: ${{ needs.package.outputs.version }}
       commit: ${{ needs.check.outputs.commit }}
+      environment: canary

@@ -13,7 +13,7 @@ bun install
 bun run ready   # build, then lint, format check and type check, then unit tests
 ```
 
-The repo uses [Vite+](https://viteplus.dev): `vp check` runs Oxfmt, Oxlint and the TypeScript 7 type check, and `bunx vp check --fix` formats. CI runs `bun run ready` and the end-to-end tests on every pull request.
+The repo uses [Vite+](https://viteplus.dev): `vp check` runs Oxfmt, Oxlint and the TypeScript 7 type check, and `bunx vp check --fix` formats. CI doesn't run the end-to-end tests on a pull request, so run them yourself when [your change needs them](#pull-requests).
 
 ## Repository
 
@@ -73,7 +73,7 @@ A deployment's `runs` and `pauses` rows, and its scheduled `runs:retry` and `run
 
 ## Updating @convex-dev/workflow
 
-The package carries a copy of one upstream release's client code. A weekly job (`.github/workflows/upstream.yml`) fails when a newer upstream release is out. This is the whole procedure to move to it:
+The package carries a copy of one upstream release's client code. When a newer upstream release is out, Renovate ([`renovate.json`](renovate.json)) opens a pull request that raises the version. That pull request fails its check, because the copy is still the old release's. This is the whole procedure to move to the new one:
 
 1. Set the new version in the root `package.json` catalog and in the package's `peerDependencies`. Check the `@convex-dev/workpool` version the new release depends on, and move the catalog's pin and the peer range if it changed. Keep the other peer ranges within the ones the two releases accept. In `e2e/apps`, pin `v1` and `published` to the versions of the last published release, so the end-to-end tests upgrade from it. Then `bun install`.
 2. Re-vendor the client as [`VENDORED.md`](packages/convex-workflow-migrations/src/vendor/workflow/VENDORED.md#re-vendoring-a-new-upstream-release) describes: `bun run vendor`, new upstream files, conflicts, and the version and commit at its top.
@@ -87,16 +87,38 @@ The package carries a copy of one upstream release's client code. A weekly job (
 
 ## Pull requests
 
-- Run `bun run ready` before you push. Run `bun run e2e` too if you touched the vendored client, the component, `src/index.ts`, `src/history.ts`, `src/migrations.ts` or `src/replay.ts`.
+- Run `bun run ready` before you push. Run `bun run e2e` too if you touched the vendored client, the component, `src/index.ts`, `src/history.ts`, `src/migrations.ts` or `src/replay.ts`: CI runs it only in the [nightly](#checks-and-nightlies), after the merge.
 - Add a test for a bug fix or a new option.
 - Add a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md) for a change users will notice.
 - If you change how the package behaves, update [README.md](README.md) in the same pull request. It's the only README: packing the package copies it, and `LICENSE`, into `packages/convex-workflow-migrations`. What's behind the behaviour goes under [Internals](#internals) here.
 
+## Checks and nightlies
+
+The workflows in `.github/workflows` call the [shared workflows](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md) of dev-marzahn/conventions.
+
+A pull request needs two checks to merge:
+
+- **`check / Run fastCheck`** builds the package, then runs the unit tests, the tests of `examples/basic` and `vp check`, as `bun run ready` does. It runs again in the merge queue and on `main`. On a pull request from a branch of this repo, a failed test file of the package that your change can't reach usually counts as flaky: it gets an issue labelled `flaky-test`, and its failures don't fail the check until that issue is closed. On a pull request from a fork, any failed test fails the check, and no issue is opened. A failure in `vendor.test.ts`, `exports.test.ts` or the example's tests always fails it. [Flaky tests](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#flaky-tests) has the rest of the rules, such as those for `main` and for a change to a lockfile.
+- **`pr-size / Count changed lines`** fails above 1,500 changed lines, not counting tests, generated code and lockfiles. Split a larger pull request. For a mechanical change, such as a rename, a maintainer can add the label `oversize`; say why in the description.
+
+Two workflows run every night on `main`:
+
+- **[Nightly](.github/workflows/nightly.yml)** runs the end-to-end tests, unless a nightly has already passed on the commit. If they pass, it replaces the GitHub prerelease `nightly` and publishes the package to npm under the tag `next`, as `101.0.1-nightly.5` for the fifth commit after 101.0.0. `npm install @dev-marzahn/convex-workflow-migrations@next` installs the newest one.
+- **[Drift](.github/workflows/drift.yml)** fails when the version of the shared workflows used here has been out of date for more than 7 days. Renovate opens the pull request that updates it.
+
 ## Releasing
 
-Maintainers release from `main`:
+A release is a nightly that passed, published under a version of its own. Maintainers release from `main`:
 
 1. Pick the version by [Epoch SemVer](https://antfu.me/posts/epoch-semver): `{EPOCH * 100 + MAJOR}.MINOR.PATCH`, starting at `100.0.0`. Bump the first number by one for a breaking change, which includes moving to a new `@convex-dev/workflow` version (users have to install that exact version with it), and to the next hundred for a new epoch.
-2. Set `version` in `packages/convex-workflow-migrations/package.json`, and move the "Unreleased" changelog entries under the new version.
-3. Push a tag `v<version>`. The [release workflow](.github/workflows/release.yml) checks that the tag matches the package version, runs the checks, then stages the package on npm.
-4. Approve the staged version with 2FA under **Staged Packages** on npmjs.com, or with `npm stage approve <id>`. It goes live on approval.
+2. Pick the nightly: the notes of the [GitHub prerelease `nightly`](https://github.com/dev-marzahn/convex-workflow-migrations/releases/tag/nightly) start with its commit. To release commits merged since, start the Nightly workflow by hand on `main`. Either way, the nightly's whole run must have passed, its `npm` job included.
+3. In the **Actions** tab, open **Release**, choose **Run workflow** on `main`, and enter the version and the nightly's commit. Without a commit, it takes the current nightly. Or from a checkout:
+
+   ```sh
+   gh workflow run release.yml -f version=<version> -f nightly=<commit>
+   ```
+
+   The [release workflow](.github/workflows/release.yml) checks that a nightly passed on the commit and that the version is higher than the last release's. Then it builds the package from that commit with the new version, tags the commit, publishes the GitHub release with notes from the commit messages and stages the package on npm. If it stops with an error, look its message up in [When a promotion is refused](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-promotion-is-refused).
+
+4. When the run has finished, approve the staged version with 2FA under **Staged Packages** on npmjs.com, or with `npm stage approve <id>`. It goes live on approval.
+5. After the release, open a pull request that sets `version` in `packages/convex-workflow-migrations/package.json` to the released version, updates `bun.lock` with `bun install`, and moves the changelog entries that the release contains from "Unreleased" to a heading for the version. The release itself doesn't read either: the workflow sets the package's version when it builds.

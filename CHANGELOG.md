@@ -4,6 +4,8 @@ This project follows [Epoch Semantic Versioning](https://antfu.me/posts/epoch-se
 
 ## Unreleased
 
+- Nightly builds of `main` are on npm under the tag `next`: `npm install @dev-marzahn/convex-workflow-migrations@next`. A nightly comes out only if the end-to-end tests pass.
+
 ## 101.0.0
 
 - **Breaking:** for `@convex-dev/workflow` 0.5.1 and `@convex-dev/workpool` ^0.5.1, which need `convex` ^1.47.0. Install them together. Runs in flight on 100.0.0, or on plain `@convex-dev/workflow` 0.4.10, finish after the upgrade, whether they wait on an event, have a step scheduled or are paused. Upgrade from workpool 0.4.15 or later: from an older one, deploy 0.4.16 and run upstream's `migrations:backfillPendingStartIds` first. You can't go back to workpool 0.4 afterwards. See [Upgrading to 101](README.md#upgrading-to-101).
