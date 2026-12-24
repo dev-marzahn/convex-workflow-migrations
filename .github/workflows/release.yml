@@ -20,7 +20,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/promote-nightly.yml@107.3.0
+    uses: dev-marzahn/conventions/.github/workflows/promote-nightly.yml@107.4.0
     with:
       version: ${{ inputs.version }}
       nightly: ${{ inputs.nightly }}
@@ -28,7 +28,7 @@ jobs:
     needs: check
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/npm-package.yml@107.3.0
+    uses: dev-marzahn/conventions/.github/workflows/npm-package.yml@107.4.0
     with:
       package: packages/convex-workflow-migrations
       version: ${{ needs.check.outputs.version }}
@@ -39,7 +39,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-promotion.yml@107.3.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-promotion.yml@107.4.0
     with:
       commit: ${{ needs.check.outputs.commit }}
       version: ${{ needs.check.outputs.version }}
@@ -48,7 +48,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: dev-marzahn/conventions/.github/workflows/npm-publish.yml@107.3.0
+    uses: dev-marzahn/conventions/.github/workflows/npm-publish.yml@107.4.0
     with:
       channel: release
       version: ${{ needs.package.outputs.version }}
