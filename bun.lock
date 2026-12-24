@@ -58,7 +58,7 @@
     },
     "packages/convex-workflow-migrations": {
       "name": "@dev-marzahn/convex-workflow-migrations",
-      "version": "101.0.0",
+      "version": "101.0.1",
       "bin": {
         "convex-workflow-migrations": "./dist/cli.js",
       },

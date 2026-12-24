@@ -4,6 +4,8 @@ This project follows [Epoch Semantic Versioning](https://antfu.me/posts/epoch-se
 
 ## Unreleased
 
+## 101.0.1
+
 - Nightly builds of `main` are on npm under the tag `next`: `npm install @dev-marzahn/convex-workflow-migrations@next`. A nightly comes out only if the end-to-end tests pass.
 
 ## 101.0.0
