@@ -7,4 +7,4 @@ jobs:
   drift:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/drift.yml@107.3.0

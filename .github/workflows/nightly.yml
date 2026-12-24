@@ -13,7 +13,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/command-nightly.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/command-nightly.yml@107.3.0
     with:
       bun-version: '1.4.4'
       node-version: '24'
@@ -29,12 +29,12 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.3.0
   package:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/npm-package.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/npm-package.yml@107.3.0
     with:
       package: packages/convex-workflow-migrations
       version: ${{ needs.version.outputs.version }}
@@ -42,7 +42,7 @@ jobs:
     needs: [version, package]
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.3.0
     with:
       channel: nightly
       built-version: ${{ needs.version.outputs.version }}
@@ -51,7 +51,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: dev-marzahn/conventions/.github/workflows/npm-publish.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/npm-publish.yml@107.3.0
     with:
       channel: nightly
       version: ${{ needs.package.outputs.version }}
