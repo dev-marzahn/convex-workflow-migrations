@@ -111,14 +111,18 @@ Two workflows run every night on `main`:
 A release is a nightly that passed, published under a version of its own. Maintainers release from `main`:
 
 1. Pick the version by [Epoch SemVer](https://antfu.me/posts/epoch-semver): `{EPOCH * 100 + MAJOR}.MINOR.PATCH`, starting at `100.0.0`. Bump the first number by one for a breaking change, which includes moving to a new `@convex-dev/workflow` version (users have to install that exact version with it), and to the next hundred for a new epoch.
-2. Pick the nightly: the notes of the [GitHub prerelease `nightly`](https://github.com/dev-marzahn/convex-workflow-migrations/releases/tag/nightly) start with its commit. To release commits merged since, start the Nightly workflow by hand on `main`. Either way, the nightly's whole run must have passed, its `npm` job included.
+2. Pick the nightly: the notes of the [GitHub prerelease `nightly`](https://github.com/dev-marzahn/convex-workflow-migrations/releases/tag/nightly) start with its commit. To release commits merged since, start the Nightly workflow by hand on `main`. Either way, the nightly's whole run must have passed, its `npm` job included. A nightly waits for no approval, neither on GitHub nor on npm.
 3. In the **Actions** tab, open **Release**, choose **Run workflow** on `main`, and enter the version and the nightly's commit. Without a commit, it takes the current nightly. Or from a checkout:
 
    ```sh
    gh workflow run release.yml -f version=<version> -f nightly=<commit>
    ```
 
-   The [release workflow](.github/workflows/release.yml) checks that a nightly passed on the commit and that the version is higher than the last release's. Then it builds the package from that commit with the new version, tags the commit, publishes the GitHub release with notes from the commit messages and stages the package on npm. If it stops with an error, look its message up in [When a promotion is refused](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-promotion-is-refused).
+   The [release workflow](.github/workflows/release.yml) checks that a nightly passed on the commit and that the version is higher than the last release's. Then it builds the package from that commit with the new version, writes the release notes from the commit messages and waits for a review. If it stops with an error, look its message up in [When a promotion is refused](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-promotion-is-refused).
 
-4. When the run has finished, approve the staged version with 2FA under **Staged Packages** on npmjs.com, or with `npm stage approve <id>`. It goes live on approval.
-5. After the release, open a pull request that sets `version` in `packages/convex-workflow-migrations/package.json` to the released version, updates `bun.lock` with `bun install`, and moves the changelog entries that the release contains from "Unreleased" to a heading for the version. The release itself doesn't read either: the workflow sets the package's version when it builds.
+4. Review the release. The run waits in the environment `release` until one of the environment's required reviewers approves it. Until then there is no tag, no GitHub release and nothing on npm.
+   1. Open the run and read the release notes in its summary, under `Prepare the release`. Check that the version is right for the commits they list. The package is in the run's artifact `npm-package`.
+   2. Choose **Review deployments** and select `release`.
+   3. Choose **Approve and deploy** or **Reject**. After an approval, the run tags the commit, publishes the GitHub release and stages the package on npm. After a rejection, it publishes nothing. [When a release is rejected or expires](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-release-is-rejected-or-expires) says how to start again.
+5. When the run has finished, approve the staged version with 2FA under **Staged Packages** on npmjs.com, or with `npm stage approve <id>`. It goes live on approval.
+6. After the release, open a pull request that sets `version` in `packages/convex-workflow-migrations/package.json` to the released version, updates `bun.lock` with `bun install`, and moves the changelog entries that the release contains from "Unreleased" to a heading for the version. The release itself doesn't read either: the workflow sets the package's version when it builds.

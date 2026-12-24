@@ -12,7 +12,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: dev-marzahn/conventions/.github/workflows/command-check.yml@107.2.0
+    uses: dev-marzahn/conventions/.github/workflows/command-check.yml@107.3.0
     with:
       bun-version: '1.4.4'
       node-version: '24'
